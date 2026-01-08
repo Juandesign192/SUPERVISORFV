@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Supervisor Pro</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/lucide-static@0.321.0/font/lucide.min.css" rel="stylesheet">
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+        .active-tab { color: #16a34a; background-color: #f0fdf4; border-radius: 1rem; }
+        select { -webkit-appearance: none; }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Iconos simplificados usando Lucide (clases CSS)
+        const Icon = ({ name, size = 20, className = "" }) => (
+            <i className={`lucide-${name} ${className}`} style={{ fontSize: size }}></i>
+        );
+
+        const App = () => {
+            const [activeTab, setActiveTab] = useState('equipo');
+            const [selectedUser, setSelectedUser] = useState(null);
+            const [showPointModal, setShowPointModal] = useState(false);
+            const [showAveriaModal, setShowAveriaModal] = useState(false);
+
+            // Datos iniciales
+            const initialPasilleros = [
+                { id: 1, nombre: 'Juan', pasillo: '1', puntos: 100, observaciones: [], turno: 'Mañana' },
+                { id: 2, nombre: 'Bryan', pasillo: '2', puntos: 100, observaciones: [], turno: 'Mañana' },
+                { id: 3, nombre: 'Edixon', pasillo: '3', puntos: 100, observaciones: [], turno: 'Mañana' },
+                { id: 4, nombre: 'Edinot', pasillo: '3', puntos: 100, observaciones: [], turno: 'Mañana' },
+                { id: 5, nombre: 'Jeferson', pasillo: '4', puntos: 100, observaciones: [], turno: 'Mañana' },
+                { id: 6, nombre: 'Alexander', pasillo: '4', puntos: 100, observaciones: [], turno: 'Mañana' },
+                { id: 7, nombre: 'Florentino', pasillo: '5', puntos: 100, observaciones: [], turno: 'Tarde' },
+                { id: 8, nombre: 'Merwin', pasillo: '6', puntos: 100, observaciones: [], turno: 'Tarde' },
+                { id: 9, nombre: 'Raul', pasillo: '7', puntos: 100, observaciones: [], turno: 'Tarde' },
+                { id: 10, nombre: 'Darleidy', pasillo: '8', puntos: 100, observaciones: [], turno: 'Tarde' },
+                { id: 11, nombre: 'Mario', pasillo: '9', puntos: 100, observaciones: [], turno: 'Tarde' },
+            ];
+
+            const [pasilleros, setPasilleros] = useState(() => {
+                const saved = localStorage.getItem('pasilleros_pwa_v1');
+                return saved ? JSON.parse(saved) : initialPasilleros;
+            });
+
+            const [libres, setLibres] = useState(() => {
+                const saved = localStorage.getItem('libres_pwa_v1');
+                return saved ? JSON.parse(saved) : { 'Lunes': [null, null], 'Martes': [null, null], 'Miércoles': [null, null], 'Jueves': [null, null], 'Viernes': [null, null] };
+            });
+
+            const [temas, setTemas] = useState(() => {
+                const saved = localStorage.getItem('temas_pwa_v1');
+                return saved ? JSON.parse(saved) : [];
+            });
+
+            const [averias, setAverias] = useState(() => {
+                const saved = localStorage.getItem('averias_pwa_v1');
+                return saved ? JSON.parse(saved) : [];
+            });
+
+            useEffect(() => { localStorage.setItem('pasilleros_pwa_v1', JSON.stringify(pasilleros)); }, [pasilleros]);
+            useEffect(() => { localStorage.setItem('libres_pwa_v1', JSON.stringify(libres)); }, [libres]);
+            useEffect(() => { localStorage.setItem('temas_pwa_v1', JSON.stringify(temas)); }, [temas]);
+            useEffect(() => { localStorage.setItem('averias_pwa_v1', JSON.stringify(averias)); }, [averias]);
+
+            const alternarTurno = (id, e) => {
+                e.stopPropagation();
+                setPasilleros(prev => prev.map(p => p.id === id ? { ...p, turno: p.turno === 'Mañana' ? 'Tarde' : 'Mañana' } : p));
+            };
+
+            const gestionarPuntos = (userId, cat, pts, texto) => {
+                setPasilleros(prev => prev.map(p => {
+                    if (p.id === userId) {
+                        return {
+                            ...p,
+                            puntos: Math.max(0, p.puntos + parseInt(pts)),
+                            observaciones: [{ fecha: new Date().toLocaleDateString(), texto: `${cat}: ${texto}`, pts }, ...p.observaciones]
+                        };
+                    }
+                    return p;
+                }));
+                setShowPointModal(false);
+                setSelectedUser(null);
+            };
+
+            return (
+                <div className="max-w-md mx-auto min-h-screen flex flex-col">
+                    {/* Header */}
+                    <header className="bg-white p-4 shadow-sm flex justify-between items-center sticky top-0 z-10">
+                        <div>
+                            <h1 className="text-xl font-black text-green-700">SUPERVISOR PRO</h1>
+                            <p className="text-[10px] font-bold text-orange-500 uppercase tracking-widest">Control Total</p>
+                        </div>
+                    </header>
+
+                    <main className="flex-1 p-4 pb-24 overflow-y-auto">
+                        {activeTab === 'equipo' && (
+                            <div className="space-y-6">
+                                {/* Temas de Reunión */}
+                                <div className="bg-orange-50 border-2 border-orange-100 rounded-3xl p-4 shadow-sm">
+                                    <h2 className="text-xs font-black text-orange-800 uppercase mb-3 flex items-center">
+                                        <i className="lucide-book-open mr-2"></i> TEMAS REUNIÓN
+                                    </h2>
+                                    <div className="space-y-2">
+                                        {temas.map((t, i) => (
+                                            <div key={i} className="flex items-center text-xs font-bold text-orange-950 bg-white/50 p-2 rounded-lg">
+                                                <span className="flex-1">{t}</span>
+                                                <button onClick={() => setTemas(temas.filter((_, idx) => idx !== i))}>
+                                                    <i className="lucide-x text-orange-300"></i>
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <input 
+                                            onKeyDown={(e) => { if(e.key === 'Enter' && e.target.value) { setTemas([...temas, e.target.value]); e.target.value = ''; }}}
+                                            placeholder="+ Nuevo tema..." 
+                                            className="w-full bg-white border border-orange-200 rounded-xl px-4 py-2 text-xs font-bold outline-none"
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Lista Equipo */}
+                                <div className="space-y-2">
+                                    {pasilleros.map(p => (
+                                        <div key={p.id} onClick={() => setSelectedUser(p)} className="bg-white p-3 rounded-2xl shadow-sm flex items-center justify-between">
+                                            <div className="flex items-center space-x-3">
+                                                <div className="w-10 h-10 bg-green-600 text-white rounded-xl flex items-center justify-center font-black">{p.pasillo}</div>
+                                                <div>
+                                                    <p className="text-sm font-black text-gray-800">{p.nombre}</p>
+                                                    <p className="text-[10px] font-bold text-gray-400">PUNTOS: {p.puntos}</p>
+                                                </div>
+                                            </div>
+                                            <button 
+                                                onClick={(e) => alternarTurno(p.id, e)}
+                                                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase border-2 ${p.turno === 'Mañana' ? 'bg-blue-50 border-blue-100 text-blue-600' : 'bg-orange-50 border-orange-100 text-orange-600'}`}
+                                            >
+                                                {p.turno}
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeTab === 'libres' && (
+                            <div className="space-y-3">
+                                <h2 className="text-lg font-black mb-4">Días Libres (Lunes a Viernes)</h2>
+                                {Object.keys(libres).map(dia => (
+                                    <div key={dia} className="bg-white rounded-3xl p-4 shadow-sm border border-gray-100">
+                                        <h3 className="text-[10px] font-black text-gray-400 uppercase mb-2">{dia}</h3>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {[0, 1].map(idx => (
+                                                <select 
+                                                    key={idx}
+                                                    value={libres[dia][idx] || ''}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        setLibres(prev => {
+                                                            const n = [...prev[dia]];
+                                                            n[idx] = val ? parseInt(val) : null;
+                                                            return {...prev, [dia]: n};
+                                                        });
+                                                    }}
+                                                    className="bg-gray-50 border-2 border-gray-100 p-2 rounded-xl text-[10px] font-black uppercase outline-none"
+                                                >
+                                                    <option value="">+ Asignar</option>
+                                                    {pasilleros.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                                                </select>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Modales */}
+                    {selectedUser && (
+                        <div className="fixed inset-0 bg-black/60 z-30 flex items-end">
+                            <div className="bg-white w-full rounded-t-[2rem] p-6 max-h-[85vh] overflow-y-auto shadow-2xl">
+                                <div className="w-12 h-1 bg-gray-200 rounded-full mx-auto mb-6" onClick={() => setSelectedUser(null)}></div>
+                                <div className="flex justify-between items-center mb-6">
+                                    <h2 className="text-xl font-black">{selectedUser.nombre}</h2>
+                                    <p className="text-2xl font-black text-orange-500">{selectedUser.puntos} <span className="text-xs">PTS</span></p>
+                                </div>
+                                <button onClick={() => setShowPointModal(true)} className="w-full bg-orange-500 text-white py-4 rounded-2xl font-black mb-6">CALIFICAR TRABAJO</button>
+                                <div className="space-y-2">
+                                    {selectedUser.observaciones.map((o, i) => (
+                                        <div key={i} className="bg-gray-50 p-3 rounded-xl border flex justify-between">
+                                            <div className="flex-1">
+                                                <p className="text-[10px] font-black">{o.texto}</p>
+                                                <p className="text-[8px] text-gray-400">{o.fecha}</p>
+                                            </div>
+                                            <span className={`text-[10px] font-black ${o.pts > 0 ? 'text-green-600' : 'text-red-500'}`}>{o.pts > 0 ? '+' : ''}{o.pts}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {showPointModal && selectedUser && (
+                        <div className="fixed inset-0 bg-black/90 z-40 flex items-center justify-center p-4">
+                            <div className="bg-white w-full rounded-3xl p-6">
+                                <h3 className="font-black mb-4">Nueva Evaluación</h3>
+                                <form onSubmit={(e) => {
+                                    e.preventDefault();
+                                    const d = new FormData(e.target);
+                                    gestionarPuntos(selectedUser.id, d.get('cat'), d.get('pts'), d.get('obs'));
+                                }} className="space-y-3">
+                                    <select name="cat" className="w-full border p-3 rounded-xl font-bold text-sm">
+                                        <option>Limpieza/Frenteo</option>
+                                        <option>Rotación PEPS</option>
+                                        <option>Etiquetado</option>
+                                    </select>
+                                    <select name="pts" className="w-full border p-3 rounded-xl font-bold text-sm">
+                                        <option value="10">+10 Puntos</option>
+                                        <option value="5">+5 Puntos</option>
+                                        <option value="-10">-10 Falla</option>
+                                    </select>
+                                    <textarea name="obs" required placeholder="Motivo..." className="w-full border p-3 rounded-xl font-bold text-sm h-20" />
+                                    <div className="flex space-x-2">
+                                        <button type="button" onClick={() => setShowPointModal(false)} className="flex-1 font-black text-gray-400">CANCELAR</button>
+                                        <button type="submit" className="flex-1 bg-green-600 text-white py-3 rounded-xl font-black">GUARDAR</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* NavBar */}
+                    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t p-3 flex justify-around items-center z-10 shadow-lg">
+                        <button onClick={() => setActiveTab('equipo')} className={`flex flex-col items-center ${activeTab === 'equipo' ? 'text-green-600' : 'text-gray-300'}`}>
+                            <i className="lucide-users"></i><span className="text-[8px] font-black mt-1 uppercase">Equipo</span>
+                        </button>
+                        <button onClick={() => setActiveTab('libres')} className={`flex flex-col items-center ${activeTab === 'libres' ? 'text-green-600' : 'text-gray-300'}`}>
+                            <i className="lucide-calendar"></i><span className="text-[8px] font-black mt-1 uppercase">Libres</span>
+                        </button>
+                    </nav>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
